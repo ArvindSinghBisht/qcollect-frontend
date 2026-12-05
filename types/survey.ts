@@ -480,7 +480,13 @@ export function safeParseSurveySchema(
   if (!value) return createDefaultSurveySchema(fallbackTitle);
 
   try {
-    const parsed = JSON.parse(value) as Partial<SurveySchema> & {
+    // Avoid `Partial<SurveySchema> & { pages?: LooseSurveyPage[] }` — TS intersects
+    // `pages` back to `SurveyPage[]` and drops the legacy `name` field used below.
+    const parsed = JSON.parse(value) as {
+      title?: string;
+      description?: string;
+      version?: number;
+      logic?: SurveyLogicRule[];
       pages?: LooseSurveyPage[];
     };
 
