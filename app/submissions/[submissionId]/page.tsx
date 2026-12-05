@@ -13,7 +13,9 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import SurveyReadOnly from "@/components/survey/SurveyReadOnly";
 import { getSubmission, getSubmissionPhotos, getSubmissionSurvey, reviewSubmission } from "@/services/submission.service";
 import { getErrorMessage, unwrapApiData } from "@/lib/api-response";
+import { getEffectiveRole, normalizeRole } from "@/lib/flow";
 import { isTerminalReviewStatus } from "@/lib/submission-status";
+import { useAuthStore } from "@/store/auth.store";
 import { safeParseSurveySchema } from "@/types/survey";
 import type { Submission, SubmissionSurveyResponse } from "@/types/submission";
 
@@ -31,6 +33,16 @@ export default function SubmissionReviewPage() {
   const params = useParams();
   const router = useRouter();
   const submissionId = params.submissionId as string;
+  const systemRole = useAuthStore(
+    (state) => state.systemRole || state.user?.systemRole || state.user?.role
+  );
+  const selectedProjectRole = useAuthStore((state) => state.selectedProjectRole);
+  const effectiveRole = getEffectiveRole(systemRole, selectedProjectRole);
+  const canReview =
+    normalizeRole(effectiveRole) === "QUALITY_CHECKER" ||
+    normalizeRole(effectiveRole) === "PROJECT_ADMIN" ||
+    normalizeRole(effectiveRole) === "TENANT_ADMIN" ||
+    normalizeRole(effectiveRole) === "SUPER_ADMIN";
 
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [survey, setSurvey] = useState<SubmissionSurveyResponse | null>(null);
@@ -108,7 +120,15 @@ export default function SubmissionReviewPage() {
         <ArrowLeft className="h-4 w-4" /> Back
       </button>
 
-      <PageHeader eyebrow="Submission Review" title="Review Submission" description="Quality Checker reviews the rendered form exactly as submitted by the Accessor.">
+      <PageHeader
+        eyebrow={canReview ? "Submission Review" : "Submission Detail"}
+        title={canReview ? "Review Submission" : "View Submission"}
+        description={
+          canReview
+            ? "Quality Checker reviews the rendered form exactly as submitted by the Accessor."
+            : "Read-only view of this submission. Approve and Reject are only available to Quality Checkers."
+        }
+      >
         <StatusBadge status={submission?.status} />
       </PageHeader>
 
@@ -150,7 +170,7 @@ export default function SubmissionReviewPage() {
 
         <Card className="h-fit rounded-xl">
           <CardHeader>
-            <CardTitle>Final Review</CardTitle>
+            <CardTitle>{canReview ? "Final Review" : "Submission Info"}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-lg bg-slate-50 p-4 text-xs dark:bg-slate-950">
@@ -158,35 +178,55 @@ export default function SubmissionReviewPage() {
               <p className="mt-1 break-all">{submissionId}</p>
             </div>
             <div className="rounded-lg bg-slate-50 p-4 text-xs dark:bg-slate-950">
-              <p className="font-semibold">Form ID</p>
-              <p className="mt-1 break-all">{survey?.formId || submission?.formId || "-"}</p>
-            </div>
-            <Textarea
-              value={remarks}
-              onChange={(event) => setRemarks(event.target.value)}
-              placeholder="Add remarks / rejection comment"
-              disabled={alreadyReviewed || reviewing}
-            />
-            {alreadyReviewed ? (
-              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-950">
-                This submission was already {String(submission?.status || "").toLowerCase()}. Further Approve/Reject actions are disabled.
+              <p className="font-semibold">Form</p>
+              <p className="mt-1 break-all">
+                {schema.title || submission?.formName || survey?.formId || submission?.formId || "-"}
               </p>
+            </div>
+            {submission?.accessorName || submission?.accessorId ? (
+              <div className="rounded-lg bg-slate-50 p-4 text-xs dark:bg-slate-950">
+                <p className="font-semibold">Accessor</p>
+                <p className="mt-1 break-all">
+                  {submission?.accessorName || submission?.accessorId || "-"}
+                </p>
+              </div>
             ) : null}
-            <Button
-              className="w-full rounded-lg font-semibold"
-              disabled={reviewing || alreadyReviewed}
-              onClick={() => handleReview("APPROVED")}
-            >
-              <CheckCircle2 className="h-4 w-4" />Approve Submission
-            </Button>
-            <Button
-              variant="destructive"
-              className="w-full rounded-lg font-semibold"
-              disabled={reviewing || alreadyReviewed}
-              onClick={() => handleReview("REJECTED")}
-            >
-              <XCircle className="h-4 w-4" />Reject Submission
-            </Button>
+            {canReview ? (
+              <>
+                <Textarea
+                  value={remarks}
+                  onChange={(event) => setRemarks(event.target.value)}
+                  placeholder="Add remarks / rejection comment"
+                  disabled={alreadyReviewed || reviewing}
+                />
+                {alreadyReviewed ? (
+                  <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-950">
+                    This submission was already {String(submission?.status || "").toLowerCase()}. Further Approve/Reject actions are disabled.
+                  </p>
+                ) : null}
+                <Button
+                  className="w-full rounded-lg font-semibold"
+                  disabled={reviewing || alreadyReviewed}
+                  onClick={() => handleReview("APPROVED")}
+                >
+                  <CheckCircle2 className="h-4 w-4" />Approve Submission
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="w-full rounded-lg font-semibold"
+                  disabled={reviewing || alreadyReviewed}
+                  onClick={() => handleReview("REJECTED")}
+                >
+                  <XCircle className="h-4 w-4" />Reject Submission
+                </Button>
+              </>
+            ) : (
+              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-950">
+                {submission?.remarks
+                  ? `Remarks: ${submission.remarks}`
+                  : "QC Approve/Reject controls are hidden for your role."}
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>

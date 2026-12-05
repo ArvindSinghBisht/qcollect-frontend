@@ -68,6 +68,7 @@ export default function PendingReviewsPage() {
             <div className="space-y-3">
               {submissions.map((submission) => {
                 const formTitle =
+                  submission.formName ||
                   (submission.formId && formNames[submission.formId]) ||
                   "Untitled form";
 
@@ -85,7 +86,8 @@ export default function PendingReviewsPage() {
                         Submission: {submission.id}
                       </p>
                       <p className="mt-2 text-sm text-slate-500">
-                        Accessor: {submission.accessorId || "-"}
+                        Accessor:{" "}
+                        {submission.accessorName || submission.accessorId || "-"}
                       </p>
                       {submission.submittedAt ? (
                         <p className="mt-1 text-xs text-slate-400">
