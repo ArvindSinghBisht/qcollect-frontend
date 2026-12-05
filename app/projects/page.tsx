@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, FolderKanban, PlusCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import CreateProjectDialog from "@/components/projects/CreateProjectDialog";
 import { getProjects } from "@/services/project.service";
 import { unwrapApiData } from "@/lib/api-response";
+import { getEffectiveRole, normalizeRole, roleLabel } from "@/lib/flow";
 import { useAuthStore } from "@/store/auth.store";
 import type { Project } from "@/types/project";
 
@@ -21,12 +22,21 @@ export default function ProjectsPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const setSelectedProject = useAuthStore((state) => state.setSelectedProject);
+  const systemRole = useAuthStore(
+    (state) => state.systemRole || state.user?.systemRole || state.user?.role
+  );
+  const selectedProjectRole = useAuthStore((state) => state.selectedProjectRole);
+  const role = getEffectiveRole(systemRole, selectedProjectRole) || systemRole;
+  const normalizedRole = normalizeRole(role);
+  const eyebrow = `${roleLabel(role) || "Workspace"} Flow`;
+  const description =
+    normalizedRole === "SUPER_ADMIN"
+      ? "Super Admin can browse tenant projects across the workspace."
+      : normalizedRole === "PROJECT_ADMIN"
+        ? "Open a project to manage members, forms, and reviews."
+        : "Tenant Admin creates projects. Project Admin then manages accessors, quality checkers, forms and reviews inside each project.";
 
-  useEffect(() => {
-    loadProjects();
-  }, []);
-
-  async function loadProjects() {
+  const loadProjects = useCallback(async () => {
     try {
       setLoading(true);
       const response = await getProjects();
@@ -38,7 +48,14 @@ export default function ProjectsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadProjects();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadProjects]);
 
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -53,9 +70,9 @@ export default function ProjectsPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Tenant Admin Flow"
+        eyebrow={eyebrow}
         title="Projects"
-        description="Tenant Admin creates projects. Project Admin then manages accessors, quality checkers, forms and reviews inside each project."
+        description={description}
       >
         <Link
           href="/projects/register"

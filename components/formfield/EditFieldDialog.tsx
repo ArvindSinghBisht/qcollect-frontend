@@ -53,21 +53,20 @@ export default function EditFieldDialog({
     });
 
     useEffect(() => {
-
         if (!open) return;
-
-        setForm({
-            label: field.label ?? "",
-            name: "",
-            fieldType: field.fieldType ?? "",
-            displayOrder: field.fieldOrder ?? 1,
-            required: field.required ?? false,
-            placeholder: field.placeholder ?? "",
-            defaultValue: field.defaultValue ?? "",
-            options: field.options ?? "",
-            validationJson: field.validationJson ?? "",
+        queueMicrotask(() => {
+            setForm({
+                label: field.label ?? "",
+                name: "",
+                fieldType: field.fieldType ?? "",
+                displayOrder: field.fieldOrder ?? 1,
+                required: field.required ?? false,
+                placeholder: field.placeholder ?? "",
+                defaultValue: field.defaultValue ?? "",
+                options: field.options ?? "",
+                validationJson: field.validationJson ?? "",
+            });
         });
-
     }, [open, field]);
 
     async function handleUpdate() {

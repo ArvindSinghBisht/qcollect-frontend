@@ -69,37 +69,19 @@ export default function SubmissionAnswerTable({
     >({});
 
     useEffect(() => {
+        async function loadAnswers() {
+            try {
+                const response = await getSubmissionAnswers(submissionId);
+                setAnswers(response.data);
+            } catch (e) {
+                console.error(e);
+            } finally {
+                setLoading(false);
+            }
+        }
 
-        loadAnswers();
-
+        void loadAnswers();
     }, [submissionId]);
-
-    async function loadAnswers() {
-
-        try {
-
-            const response =
-                await getSubmissionAnswers(
-                    submissionId
-                );
-
-            setAnswers(response.data);
-
-        }
-
-        catch (e) {
-
-            console.error(e);
-
-        }
-
-        finally {
-
-            setLoading(false);
-
-        }
-
-    }
 
     async function handleReview(
         answerId: string

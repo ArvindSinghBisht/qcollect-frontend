@@ -20,25 +20,25 @@ export default function MyFormsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadMyForms();
-  }, [selectedProjectId]);
-
-  async function loadMyForms() {
-    try {
-      setLoading(true);
-      const response = await getMyForms();
-      const allForms = unwrapApiData<MobileFormResponse[]>(response, []);
-      const visibleForms = selectedProjectId
-        ? allForms.filter((form) => !form.projectId || form.projectId === selectedProjectId)
-        : allForms;
-      setForms(visibleForms);
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to load assigned forms"));
-      setForms([]);
-    } finally {
-      setLoading(false);
+    async function loadMyForms() {
+      try {
+        setLoading(true);
+        const response = await getMyForms();
+        const allForms = unwrapApiData<MobileFormResponse[]>(response, []);
+        const visibleForms = selectedProjectId
+          ? allForms.filter((form) => !form.projectId || form.projectId === selectedProjectId)
+          : allForms;
+        setForms(visibleForms);
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Failed to load assigned forms"));
+        setForms([]);
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+
+    void loadMyForms();
+  }, [selectedProjectId]);
 
   return (
     <div className="space-y-8">

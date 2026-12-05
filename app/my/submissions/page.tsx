@@ -18,21 +18,21 @@ export default function MySubmissionsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadSubmissions();
-  }, []);
-
-  async function loadSubmissions() {
-    try {
-      setLoading(true);
-      const response = await getMySubmissions();
-      setSubmissions(unwrapApiData<Submission[]>(response, []));
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to load your submissions"));
-      setSubmissions([]);
-    } finally {
-      setLoading(false);
+    async function loadSubmissions() {
+      try {
+        setLoading(true);
+        const response = await getMySubmissions();
+        setSubmissions(unwrapApiData<Submission[]>(response, []));
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Failed to load your submissions"));
+        setSubmissions([]);
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+
+    void loadSubmissions();
+  }, []);
 
   return (
     <div className="space-y-8">

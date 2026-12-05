@@ -19,10 +19,11 @@ import {
 import { Button } from "@/components/ui/button";
 
 import { removeMember } from "@/services/project.service";
+import type { ProjectMember } from "@/types/project";
 
 interface Props{
 
-    members:any[];
+    members: ProjectMember[];
 
     projectId:string;
 
@@ -108,7 +109,7 @@ export default function MembersTable({
 
                 {
 
-                    members.map((member:any)=>(
+                    members.map((member)=>(
 
                         <TableRow
 

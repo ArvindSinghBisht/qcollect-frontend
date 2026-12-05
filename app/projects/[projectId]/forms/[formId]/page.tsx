@@ -18,19 +18,21 @@ export default function ProjectSurveyBuilderPage() {
   const [builder, setBuilder] = useState<FormBuilderResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadBuilder(); }, [formId]);
-
-  async function loadBuilder() {
-    try {
-      setLoading(true);
-      const response = await getBuilder(formId);
-      setBuilder(unwrapApiData<FormBuilderResponse | null>(response, null));
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to load Survey Builder"));
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    async function loadBuilder() {
+      try {
+        setLoading(true);
+        const response = await getBuilder(formId);
+        setBuilder(unwrapApiData<FormBuilderResponse | null>(response, null));
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Failed to load Survey Builder"));
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+
+    void loadBuilder();
+  }, [formId]);
 
   const schema = useMemo(
     () => safeParseSurveySchema(builder?.surveyJson, builder?.formName || "Untitled form"),

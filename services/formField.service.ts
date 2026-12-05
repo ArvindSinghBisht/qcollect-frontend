@@ -1,4 +1,8 @@
 import api from "./api";
+import type {
+  CreateFormFieldRequest,
+  UpdateFormFieldRequest,
+} from "@/types/formField";
 
 export const getFields = async (formId: string) => {
   const response = await api.get(`/forms/${formId}/fields`);
@@ -12,7 +16,7 @@ export const getField = async (fieldId: string) => {
 
 export const createField = async (
   formId: string,
-  request: any
+  request: CreateFormFieldRequest
 ) => {
   const response = await api.post(
     `/forms/${formId}/fields`,
@@ -24,7 +28,7 @@ export const createField = async (
 
 export const updateField = async (
   fieldId: string,
-  request: any
+  request: UpdateFormFieldRequest
 ) => {
   const response = await api.put(
     `/forms/fields/${fieldId}`,

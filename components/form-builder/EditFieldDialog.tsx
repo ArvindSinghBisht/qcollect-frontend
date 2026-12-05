@@ -62,19 +62,20 @@ const [form, setForm] = useState<{
 });
 
     useEffect(() => {
-        if (open) {
-      setForm({
-    label: field.label ?? "",
-    name: "",
-    fieldType: field.fieldType ?? "",
-    displayOrder: field.fieldOrder ?? 1,
-    required: field.required ?? false,
-    placeholder: field.placeholder ?? "",
-    defaultValue: field.defaultValue ?? "",
-    options: field.options ?? "",
-    validationJson: field.validationJson ?? "",
-});
-        }
+        if (!open) return;
+        queueMicrotask(() => {
+            setForm({
+                label: field.label ?? "",
+                name: "",
+                fieldType: field.fieldType ?? "",
+                displayOrder: field.fieldOrder ?? 1,
+                required: field.required ?? false,
+                placeholder: field.placeholder ?? "",
+                defaultValue: field.defaultValue ?? "",
+                options: field.options ?? "",
+                validationJson: field.validationJson ?? "",
+            });
+        });
     }, [open, field]);
 
     async function handleUpdate() {

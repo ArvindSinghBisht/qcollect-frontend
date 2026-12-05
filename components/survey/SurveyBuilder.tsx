@@ -321,6 +321,8 @@ const [device, setDevice] = useState("Desktop");
 
   const history = useRef<SurveySchema[]>([]);
   const future = useRef<SurveySchema[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   const page = schema.pages.find((p) => p.id === pageId) || schema.pages[0] || { id: "page-1", title: "Page 1", fields: [] };
   const field = findFieldInList(page.fields || [], selected);
@@ -328,21 +330,31 @@ const [device, setDevice] = useState("Desktop");
 
   useEffect(() => {
     const next = initialSchema || createDefaultSurveySchema(formName);
-    setSchema(next);
-    setPageId(next.pages[0]?.id || "page-1");
-    setSelected(next.pages[0]?.fields[0]?.id || "");
-    setJsonText(JSON.stringify(next, null, 2));
+    history.current = [];
+    future.current = [];
+    queueMicrotask(() => {
+      setSchema(next);
+      setPageId(next.pages[0]?.id || "page-1");
+      setSelected(next.pages[0]?.fields[0]?.id || "");
+      setJsonText(JSON.stringify(next, null, 2));
+      setCanUndo(false);
+      setCanRedo(false);
+    });
   }, [initialSchema, formName]);
 
   function commit(next: SurveySchema) {
     history.current.push(schema);
     future.current = [];
+    setCanUndo(true);
+    setCanRedo(false);
     setSchema(next);
     setStatus("Unsaved changes");
   }
 
   useEffect(() => {
-    setJsonText(JSON.stringify(schema, null, 2));
+    queueMicrotask(() => {
+      setJsonText(JSON.stringify(schema, null, 2));
+    });
   }, [schema]);
 
   function updateSchemaTitle(title: string) {
@@ -588,6 +600,8 @@ const [device, setDevice] = useState("Desktop");
     const previous = history.current.pop();
     if (previous) {
       future.current.push(schema);
+      setCanUndo(history.current.length > 0);
+      setCanRedo(true);
       setSchema(previous);
       setStatus("Unsaved changes");
     }
@@ -597,6 +611,8 @@ const [device, setDevice] = useState("Desktop");
     const next = future.current.pop();
     if (next) {
       history.current.push(schema);
+      setCanUndo(true);
+      setCanRedo(future.current.length > 0);
       setSchema(next);
       setStatus("Unsaved changes");
     }
@@ -716,8 +732,8 @@ if (schemaIssues.length > 0) {
 
       <nav className="toolbar">
         <div className="toolset">
-          <button title="Undo" onClick={undo} disabled={!history.current.length}>↶</button>
-          <button title="Redo" onClick={redo} disabled={!future.current.length}>↷</button>
+          <button title="Undo" onClick={undo} disabled={!canUndo}>↶</button>
+          <button title="Redo" onClick={redo} disabled={!canRedo}>↷</button>
           <span />
           <button
   type="button"

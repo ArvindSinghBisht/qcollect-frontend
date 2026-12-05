@@ -18,20 +18,22 @@ export default function DirectSurveyBuilderPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadBuilder(); }, [formId]);
-
-  async function loadBuilder() {
-    try {
-      setLoading(true);
-      const [builderResponse, formResponse] = await Promise.all([getBuilder(formId), getForm(formId)]);
-      setBuilder(unwrapApiData<FormBuilderResponse | null>(builderResponse, null));
-      setForm(unwrapApiData<Form | null>(formResponse, null));
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to load Survey Builder"));
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    async function loadBuilder() {
+      try {
+        setLoading(true);
+        const [builderResponse, formResponse] = await Promise.all([getBuilder(formId), getForm(formId)]);
+        setBuilder(unwrapApiData<FormBuilderResponse | null>(builderResponse, null));
+        setForm(unwrapApiData<Form | null>(formResponse, null));
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Failed to load Survey Builder"));
+      } finally {
+        setLoading(false);
+      }
     }
-  }
+
+    void loadBuilder();
+  }, [formId]);
 
   const schema = useMemo(
     () => safeParseSurveySchema(builder?.surveyJson, builder?.formName || form?.name || "Untitled form"),

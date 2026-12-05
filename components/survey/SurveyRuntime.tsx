@@ -80,7 +80,7 @@ export default function SurveyRuntime({
       latitude: position?.coords.latitude ?? null,
       longitude: position?.coords.longitude ?? null,
       accuracy: position?.coords.accuracy ?? null,
-      capturedAt: new Date(position?.timestamp || Date.now()).toISOString(),
+      capturedAt: new Date(position?.timestamp ?? 0).toISOString(),
     });
   }
 
