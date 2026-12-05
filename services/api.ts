@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosHeaders } from "axios";
 import Cookies from "js-cookie";
 
 const baseURL =
@@ -48,22 +48,16 @@ function isPublicAuthRequest(url?: string): boolean {
 
 api.interceptors.request.use((config) => {
   const publicAuthRequest = isPublicAuthRequest(config.url);
+  const headers = AxiosHeaders.from(config.headers);
 
   /*
    * Login/register must not receive a stale bearer token or project context.
    * Remove both headers explicitly in case Axios reused a headers object.
    */
   if (publicAuthRequest) {
-    if (typeof (config.headers as any)?.delete === "function") {
-      (config.headers as any).delete("Authorization");
-      (config.headers as any).delete("X-Project-Id");
-    } else {
-      if (config.headers) {
-        delete (config.headers as any).Authorization;
-        delete (config.headers as any)["X-Project-Id"];
-      }
-    }
-
+    headers.delete("Authorization");
+    headers.delete("X-Project-Id");
+    config.headers = headers;
     return config;
   }
 
@@ -71,27 +65,14 @@ api.interceptors.request.use((config) => {
   const selectedProjectId = getSelectedProjectIdFromStorage();
 
   if (token) {
-    if (typeof (config.headers as any)?.set === "function") {
-      (config.headers as any).set("Authorization", `Bearer ${token}`);
-    } else {
-      config.headers = {
-        ...(config.headers || {}),
-        Authorization: `Bearer ${token}`,
-      } as any;
-    }
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   if (selectedProjectId) {
-    if (typeof (config.headers as any)?.set === "function") {
-      (config.headers as any).set("X-Project-Id", selectedProjectId);
-    } else {
-      config.headers = {
-        ...(config.headers || {}),
-        "X-Project-Id": selectedProjectId,
-      } as any;
-    }
+    headers.set("X-Project-Id", selectedProjectId);
   }
 
+  config.headers = headers;
   return config;
 });
 

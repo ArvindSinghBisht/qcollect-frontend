@@ -46,11 +46,10 @@ export default function EditFormDialog({
     );
 
     useEffect(() => {
-
-        setName(form.name);
-
-        setDescription(form.description || "");
-
+        queueMicrotask(() => {
+            setName(form.name);
+            setDescription(form.description || "");
+        });
     }, [form]);
 
     async function handleUpdate() {

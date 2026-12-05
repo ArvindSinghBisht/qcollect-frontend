@@ -23,4 +23,4 @@ export interface CreateFormFieldRequest {
   validationJson?: string;
 }
 
-export interface UpdateFormFieldRequest extends CreateFormFieldRequest {}
+export type UpdateFormFieldRequest = CreateFormFieldRequest;

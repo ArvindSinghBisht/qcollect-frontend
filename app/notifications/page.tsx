@@ -16,20 +16,24 @@ export default function NotificationsPage() {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadNotifications(); }, []);
-
   async function loadNotifications() {
     try {
       setLoading(true);
       const response = await getNotifications();
       setItems(unwrapApiData<NotificationItem[]>(response, []));
-    } catch (error) {
+    } catch {
       toast.info("Notifications API returned no data yet");
       setItems([]);
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadNotifications();
+    });
+  }, []);
 
   async function markRead(id: string) {
     try { await markNotificationRead(id); toast.success("Marked as read"); loadNotifications(); } catch (error) { toast.error(getErrorMessage(error, "Failed to mark read")); }

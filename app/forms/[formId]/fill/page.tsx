@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/common/PageHeader";
 import { SkeletonLines } from "@/components/common/State";
 import SurveyRuntime, { type RuntimePhoto } from "@/components/survey/SurveyRuntime";
-import { getMobileSurvey } from "@/services/form.service";
+import { getMobileSurvey, getPublishedForm } from "@/services/form.service";
 import {
   createSubmission,
   saveAnswers,
@@ -18,14 +18,46 @@ import {
   uploadPhoto,
 } from "@/services/submission.service";
 import { getErrorMessage, unwrapApiData } from "@/lib/api-response";
+import { getEffectiveRole, normalizeRole, roleLabel } from "@/lib/flow";
 import { validateSurveyAnswers } from "@/lib/survey/validationEngine";
+import { useAuthStore } from "@/store/auth.store";
 import { safeParseSurveySchema } from "@/types/survey";
 import type { PublishedSurveyResponse } from "@/types/form";
 import type { SurveySchema } from "@/types/survey";
 
+/**
+ * Accessors load assigned surveys via /mobile/forms/{id}.
+ * Project Admin / other roles preview via /forms/{id}/published (mobile returns
+ * 404 when the user is not assigned as Accessor).
+ */
+async function loadPublishedSurveyPayload(
+  formId: string,
+  role?: string | null
+) {
+  if (normalizeRole(role) === "ACCESSOR") {
+    return getMobileSurvey(formId);
+  }
+
+  try {
+    return await getPublishedForm(formId);
+  } catch (publishedError) {
+    try {
+      return await getMobileSurvey(formId);
+    } catch {
+      throw publishedError;
+    }
+  }
+}
+
 export default function FillFormPage() {
   const params = useParams();
   const formId = params.formId as string;
+  const systemRole = useAuthStore(
+    (state) => state.systemRole || state.user?.systemRole || state.user?.role
+  );
+  const selectedProjectRole = useAuthStore((state) => state.selectedProjectRole);
+  const role = getEffectiveRole(systemRole, selectedProjectRole) || systemRole;
+  const normalizedRole = normalizeRole(role);
 
   const [survey, setSurvey] = useState<PublishedSurveyResponse | null>(null);
   const [schema, setSchema] = useState<SurveySchema | null>(null);
@@ -42,45 +74,56 @@ export default function FillFormPage() {
   });
 
   useEffect(() => {
+    let cancelled = false;
+
+    async function loadSurvey() {
+      try {
+        setLoading(true);
+        const response = await loadPublishedSurveyPayload(formId, role);
+        if (cancelled) return;
+
+        const data = unwrapApiData<PublishedSurveyResponse | null>(response, null);
+
+        setSurvey(data);
+        setSchema(
+          safeParseSurveySchema(data?.surveyJson, data?.formName || "Assigned form")
+        );
+      } catch (error) {
+        if (cancelled) return;
+        toast.error(
+          getErrorMessage(
+            error,
+            "Failed to load published form. Please ensure this form is published."
+          )
+        );
+        setSurvey(null);
+        setSchema(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    function requestLocation() {
+      if (!navigator.geolocation) return;
+
+      navigator.geolocation.getCurrentPosition(
+        (position) =>
+          setCoords({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          }),
+        () => undefined,
+        { enableHighAccuracy: true, maximumAge: 0 }
+      );
+    }
+
     loadSurvey();
     requestLocation();
-  }, [formId]);
 
-  async function loadSurvey() {
-    try {
-      setLoading(true);
-      const response = await getMobileSurvey(formId);
-      const data = unwrapApiData<PublishedSurveyResponse | null>(response, null);
-
-      setSurvey(data);
-      setSchema(
-        safeParseSurveySchema(data?.surveyJson, data?.formName || "Assigned form")
-      );
-    } catch (error) {
-      toast.error(
-        getErrorMessage(
-          error,
-          "Failed to load assigned form. Please ensure this form is published and assigned to you."
-        )
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function requestLocation() {
-    if (!navigator.geolocation) return;
-
-    navigator.geolocation.getCurrentPosition(
-      (position) =>
-        setCoords({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        }),
-      () => undefined,
-      { enableHighAccuracy: true, maximumAge: 0 }
-    );
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [formId, role]);
 
   async function ensureSubmission() {
     if (submissionId) return submissionId;
@@ -116,18 +159,18 @@ export default function FillFormPage() {
   async function uploadCapturedPhotos(id: string) {
     for (const photo of photos) {
       const uploadKey = `${id}:${photo.fieldId}:${photo.file.name}:${photo.file.size}:${photo.file.lastModified}`;
-  
+
       if (uploadedPhotoKeys.current.has(uploadKey)) {
         continue;
       }
-  
+
       await uploadPhoto(
         id,
         photo.file,
         photo.latitude ?? coords.latitude,
         photo.longitude ?? coords.longitude
       );
-  
+
       uploadedPhotoKeys.current.add(uploadKey);
     }
   }
@@ -172,12 +215,26 @@ export default function FillFormPage() {
       setAnswers({});
       setPhotos([]);
       setSubmissionId("");
-uploadedPhotoKeys.current.clear();
+      uploadedPhotoKeys.current.clear();
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to submit form"));
     } finally {
       setSaving(false);
     }
+  }
+
+  function requestLocation() {
+    if (!navigator.geolocation) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) =>
+        setCoords({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        }),
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 0 }
+    );
   }
 
   if (loading) {
@@ -196,17 +253,23 @@ uploadedPhotoKeys.current.clear();
     );
   }
 
+  const backHref = normalizedRole === "ACCESSOR" ? "/my/forms" : "/forms";
+  const eyebrow =
+    normalizedRole === "ACCESSOR"
+      ? "Accessor Flow"
+      : `${roleLabel(role)} Flow`;
+
   return (
     <div className="space-y-8">
       <Link
-        href="/my/forms"
+        href={backHref}
         className="inline-flex items-center gap-2 text-sm font-semibold text-teal-600"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to My Forms
+        <ArrowLeft className="h-4 w-4" /> Back to Forms
       </Link>
 
       <PageHeader
-        eyebrow="Accessor Flow"
+        eyebrow={eyebrow}
         title={survey?.formName || schema.title}
         description="Fill the published form and submit it for Quality Checker review."
       />

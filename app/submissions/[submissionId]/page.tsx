@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import SurveyReadOnly from "@/components/survey/SurveyReadOnly";
 import { getSubmission, getSubmissionPhotos, getSubmissionSurvey, reviewSubmission } from "@/services/submission.service";
 import { getErrorMessage, unwrapApiData } from "@/lib/api-response";
+import { isTerminalReviewStatus } from "@/lib/submission-status";
 import { safeParseSurveySchema } from "@/types/survey";
 import type { Submission, SubmissionSurveyResponse } from "@/types/submission";
 
@@ -40,43 +41,58 @@ export default function SubmissionReviewPage() {
   const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+
+    async function loadSubmission() {
+      try {
+        setLoading(true);
+        const [submissionResponse, surveyResponse, photoResponse] = await Promise.allSettled([
+          getSubmission(submissionId),
+          getSubmissionSurvey(submissionId),
+          getSubmissionPhotos(submissionId),
+        ]);
+
+        if (cancelled) return;
+
+        if (submissionResponse.status === "fulfilled") {
+          const next = unwrapApiData<Submission | null>(submissionResponse.value, null);
+          setSubmission(next);
+          if (next?.remarks) setRemarks(next.remarks);
+        }
+        if (surveyResponse.status === "fulfilled") {
+          setSurvey(unwrapApiData<SubmissionSurveyResponse | null>(surveyResponse.value, null));
+        }
+        if (photoResponse.status === "fulfilled") {
+          setPhotos(unwrapApiData<PhotoLike[]>(photoResponse.value, []));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(getErrorMessage(error, "Failed to load submission"));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
     loadSubmission();
+    return () => {
+      cancelled = true;
+    };
   }, [submissionId]);
 
   const schema = useMemo(() => safeParseSurveySchema(survey?.surveyJson), [survey?.surveyJson]);
   const answers = useMemo(() => parseAnswers(survey?.answersJson), [survey?.answersJson]);
-
-  async function loadSubmission() {
-    try {
-      setLoading(true);
-      const [submissionResponse, surveyResponse, photoResponse] = await Promise.allSettled([
-        getSubmission(submissionId),
-        getSubmissionSurvey(submissionId),
-        getSubmissionPhotos(submissionId),
-      ]);
-
-      if (submissionResponse.status === "fulfilled") {
-        setSubmission(unwrapApiData<Submission | null>(submissionResponse.value, null));
-      }
-      if (surveyResponse.status === "fulfilled") {
-        setSurvey(unwrapApiData<SubmissionSurveyResponse | null>(surveyResponse.value, null));
-      }
-      if (photoResponse.status === "fulfilled") {
-        setPhotos(unwrapApiData<PhotoLike[]>(photoResponse.value, []));
-      }
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to load submission"));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const alreadyReviewed = isTerminalReviewStatus(submission?.status);
 
   async function handleReview(status: "APPROVED" | "REJECTED") {
+    if (alreadyReviewed) return;
+
     try {
       setReviewing(true);
       await reviewSubmission(submissionId, { status, remarks });
       toast.success(`Submission ${status.toLowerCase()}`);
-      await loadSubmission();
+      const response = await getSubmission(submissionId);
+      setSubmission(unwrapApiData<Submission | null>(response, null));
     } catch (error) {
       toast.error(getErrorMessage(error, "Review failed"));
     } finally {
@@ -145,11 +161,30 @@ export default function SubmissionReviewPage() {
               <p className="font-semibold">Form ID</p>
               <p className="mt-1 break-all">{survey?.formId || submission?.formId || "-"}</p>
             </div>
-            <Textarea value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="Add remarks / rejection comment" />
-            <Button className="w-full rounded-lg font-semibold" disabled={reviewing} onClick={() => handleReview("APPROVED")}>
+            <Textarea
+              value={remarks}
+              onChange={(event) => setRemarks(event.target.value)}
+              placeholder="Add remarks / rejection comment"
+              disabled={alreadyReviewed || reviewing}
+            />
+            {alreadyReviewed ? (
+              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-950">
+                This submission was already {String(submission?.status || "").toLowerCase()}. Further Approve/Reject actions are disabled.
+              </p>
+            ) : null}
+            <Button
+              className="w-full rounded-lg font-semibold"
+              disabled={reviewing || alreadyReviewed}
+              onClick={() => handleReview("APPROVED")}
+            >
               <CheckCircle2 className="h-4 w-4" />Approve Submission
             </Button>
-            <Button variant="destructive" className="w-full rounded-lg font-semibold" disabled={reviewing} onClick={() => handleReview("REJECTED")}>
+            <Button
+              variant="destructive"
+              className="w-full rounded-lg font-semibold"
+              disabled={reviewing || alreadyReviewed}
+              onClick={() => handleReview("REJECTED")}
+            >
               <XCircle className="h-4 w-4" />Reject Submission
             </Button>
           </CardContent>

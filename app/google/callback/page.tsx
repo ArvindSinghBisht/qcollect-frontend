@@ -18,8 +18,10 @@ export default function GoogleCallbackPage() {
     const state = params.get("state");
 
     if (error || !code) {
-      setStatus("error");
-      setMessage(error || "Google did not return an authorization code.");
+      queueMicrotask(() => {
+        setStatus("error");
+        setMessage(error || "Google did not return an authorization code.");
+      });
       window.opener?.postMessage(
         {
           type: MESSAGE_TYPE,
@@ -40,8 +42,10 @@ export default function GoogleCallbackPage() {
       window.location.origin
     );
 
-    setStatus("success");
-    setMessage("Google authorization received. This window will close automatically.");
+    queueMicrotask(() => {
+      setStatus("success");
+      setMessage("Google authorization received. This window will close automatically.");
+    });
 
     const timer = window.setTimeout(() => window.close(), 900);
     return () => window.clearTimeout(timer);

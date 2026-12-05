@@ -39,37 +39,20 @@ export default function SubmissionPhotoGallery({
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        async function loadPhotos() {
+            try {
+                setLoading(true);
+                const response = await getSubmissionPhotos(submissionId);
+                setPhotos(response.data);
+            } catch (e) {
+                console.error(e);
+            } finally {
+                setLoading(false);
+            }
+        }
 
-        loadPhotos();
-
+        void loadPhotos();
     }, [submissionId, refresh]);
-
-    async function loadPhotos() {
-
-        try {
-
-            setLoading(true);
-
-            const response =
-                await getSubmissionPhotos(submissionId);
-
-            setPhotos(response.data);
-
-        }
-
-        catch (e) {
-
-            console.error(e);
-
-        }
-
-        finally {
-
-            setLoading(false);
-
-        }
-
-    }
 
     if (loading) {
 

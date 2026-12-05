@@ -13,50 +13,217 @@ import { RoleBadge } from "@/components/common/RoleBadge";
 import { useAuthStore } from "@/store/auth.store";
 import { getEffectiveRole, normalizeRole, roleLabel } from "@/lib/flow";
 import { unwrapApiData } from "@/lib/api-response";
+import { normalizeSubmissionStatus } from "@/lib/submission-status";
 import { getCounts, getTrend } from "@/services/dashboard.service";
+import { getForms, getMyForms } from "@/services/form.service";
 import { getProjects } from "@/services/project.service";
+import {
+  getMySubmissions,
+  getPendingSubmissions,
+  getReviewedSubmissions,
+} from "@/services/submission.service";
+import type { Form, MobileFormResponse } from "@/types/form";
 import type { Project } from "@/types/project";
+import type { Submission } from "@/types/submission";
+
+type DashboardMetricCounts = {
+  projects: number;
+  forms: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+};
+
+function countByStatus(items: Submission[], status: string) {
+  return items.filter(
+    (item) => normalizeSubmissionStatus(item.status) === status
+  ).length;
+}
 
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.user);
   const systemRole = useAuthStore((state) => state.systemRole || state.user?.systemRole || state.user?.role);
   const selectedProjectRole = useAuthStore((state) => state.selectedProjectRole);
+  const selectedProjectId = useAuthStore((state) => state.selectedProjectId);
   const role = getEffectiveRole(systemRole, selectedProjectRole) || systemRole;
   const normalizedRole = normalizeRole(role);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [counts, setCounts] = useState<DashboardMetricCounts>({
+    projects: 0,
+    forms: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+  });
   const [trend, setTrend] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+    let cancelled = false;
 
-  async function loadDashboard() {
-    try {
-      setLoading(true);
-      const [projectsResponse, countsResponse, trendResponse] = await Promise.allSettled([
-        getProjects(),
-        getCounts(),
-        getTrend(),
-      ]);
+    async function loadDashboard() {
+      try {
+        setLoading(true);
 
-      if (projectsResponse.status === "fulfilled") {
-        setProjects(unwrapApiData<Project[]>(projectsResponse.value, []));
+        const membershipIds = new Set(
+          (user?.projects || [])
+            .map((project) => project.projectId)
+            .filter(Boolean)
+        );
+
+        const [projectsResponse, countsResponse, trendResponse] =
+          await Promise.allSettled([getProjects(), getCounts(), getTrend()]);
+
+        if (cancelled) return;
+
+        let nextProjects =
+          projectsResponse.status === "fulfilled"
+            ? unwrapApiData<Project[]>(projectsResponse.value, [])
+            : [];
+
+        // Acc / QC / PA memberships: prefer selected project, else login memberships.
+        if (
+          normalizedRole === "ACCESSOR" ||
+          normalizedRole === "QUALITY_CHECKER" ||
+          normalizedRole === "PROJECT_ADMIN"
+        ) {
+          if (selectedProjectId) {
+            nextProjects = nextProjects.filter(
+              (project) => project.id === selectedProjectId
+            );
+            if (!nextProjects.length) {
+              const membership = (user?.projects || []).find(
+                (project) => project.projectId === selectedProjectId
+              );
+              if (membership) {
+                nextProjects = [
+                  {
+                    id: membership.projectId,
+                    name: membership.projectName || membership.name || "Project",
+                  },
+                ];
+              }
+            }
+          } else if (membershipIds.size) {
+            nextProjects = nextProjects.filter((project) =>
+              membershipIds.has(project.id)
+            );
+          }
+        }
+
+        const baseCounts =
+          countsResponse.status === "fulfilled"
+            ? unwrapApiData<Record<string, number>>(countsResponse.value, {})
+            : {};
+
+        const nextCounts: DashboardMetricCounts = {
+          projects: nextProjects.length || Number(baseCounts.projects || 0),
+          forms: Number(baseCounts.forms || 0),
+          pending: Number(
+            baseCounts.pending || baseCounts.pendingSubmissions || 0
+          ),
+          approved: Number(
+            baseCounts.approved || baseCounts.approvedSubmissions || 0
+          ),
+          rejected: Number(
+            baseCounts.rejected || baseCounts.rejectedSubmissions || 0
+          ),
+        };
+
+        if (normalizedRole === "ACCESSOR") {
+          const [mineResult, formsResult] = await Promise.allSettled([
+            getMySubmissions(),
+            getMyForms(),
+          ]);
+          if (cancelled) return;
+
+          const mine =
+            mineResult.status === "fulfilled"
+              ? unwrapApiData<Submission[]>(mineResult.value, [])
+              : [];
+          const myForms =
+            formsResult.status === "fulfilled"
+              ? unwrapApiData<MobileFormResponse[]>(formsResult.value, [])
+              : [];
+
+          nextCounts.forms = myForms.length;
+          nextCounts.pending = countByStatus(mine, "SUBMITTED");
+          nextCounts.approved = countByStatus(mine, "APPROVED");
+          nextCounts.rejected = countByStatus(mine, "REJECTED");
+        } else if (normalizedRole === "QUALITY_CHECKER") {
+          const [pendingResult, reviewedResult] = await Promise.allSettled([
+            getPendingSubmissions(),
+            getReviewedSubmissions(),
+          ]);
+          if (cancelled) return;
+
+          const pending =
+            pendingResult.status === "fulfilled"
+              ? unwrapApiData<Submission[]>(pendingResult.value, [])
+              : [];
+          nextCounts.pending = pending.length;
+
+          if (reviewedResult.status === "fulfilled") {
+            const reviewed = unwrapApiData<Submission[]>(
+              reviewedResult.value,
+              []
+            );
+            nextCounts.approved = countByStatus(reviewed, "APPROVED");
+            nextCounts.rejected = countByStatus(reviewed, "REJECTED");
+          }
+
+          if (selectedProjectId) {
+            try {
+              const formsResponse = await getForms(selectedProjectId);
+              if (!cancelled) {
+                nextCounts.forms = unwrapApiData<Form[]>(formsResponse, []).length;
+              }
+            } catch {
+              // keep baseline forms count
+            }
+          }
+        } else if (
+          normalizedRole === "PROJECT_ADMIN" &&
+          selectedProjectId
+        ) {
+          const [formsResult, pendingResult] = await Promise.allSettled([
+            getForms(selectedProjectId),
+            getPendingSubmissions(selectedProjectId),
+          ]);
+          if (cancelled) return;
+
+          if (formsResult.status === "fulfilled") {
+            nextCounts.forms = unwrapApiData<Form[]>(formsResult.value, []).length;
+          }
+          if (pendingResult.status === "fulfilled") {
+            nextCounts.pending = unwrapApiData<Submission[]>(
+              pendingResult.value,
+              []
+            ).length;
+          }
+        }
+
+        setProjects(nextProjects);
+        setCounts(nextCounts);
+
+        if (trendResponse.status === "fulfilled") {
+          setTrend(
+            unwrapApiData<Array<Record<string, unknown>>>(trendResponse.value, [])
+          );
+        }
+      } catch (error) {
+        console.error(error);
+        toast.error("Dashboard loaded with limited data");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      if (countsResponse.status === "fulfilled") {
-        setCounts(unwrapApiData<Record<string, number>>(countsResponse.value, {}));
-      }
-      if (trendResponse.status === "fulfilled") {
-        setTrend(unwrapApiData<Array<Record<string, unknown>>>(trendResponse.value, []));
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error("Dashboard loaded with limited data");
-    } finally {
-      setLoading(false);
     }
-  }
+
+    loadDashboard();
+    return () => {
+      cancelled = true;
+    };
+  }, [normalizedRole, selectedProjectId, user?.projects]);
 
   const chartData = useMemo(() => {
     if (trend.length) {
@@ -67,9 +234,9 @@ export default function DashboardPage() {
     }
 
     return [
-      { name: "Pending", submissions: counts.pendingSubmissions || counts.pending || 0 },
-      { name: "Approved", submissions: counts.approvedSubmissions || counts.approved || 0 },
-      { name: "Rejected", submissions: counts.rejectedSubmissions || counts.rejected || 0 },
+      { name: "Pending", submissions: counts.pending },
+      { name: "Approved", submissions: counts.approved },
+      { name: "Rejected", submissions: counts.rejected },
     ];
   }, [trend, counts]);
 
@@ -109,11 +276,11 @@ export default function DashboardPage() {
       </PageHeader>
 
       <div className="metrics-strip grid md:grid-cols-2 xl:grid-cols-5">
-        <MetricCard label="Projects" value={projects.length || counts.projects || 0} icon={<FolderKanban className="h-5 w-5" />} hint="Tenant / project workspace" />
-        <MetricCard label="Forms" value={counts.forms || 0} icon={<FileText className="h-5 w-5" />} hint="Dynamic forms" />
-        <MetricCard label="Pending" value={counts.pending || counts.pendingSubmissions || 0} icon={<ClipboardCheck className="h-5 w-5" />} hint="Awaiting review" />
-        <MetricCard label="Approved" value={counts.approved || counts.approvedSubmissions || 0} icon={<CheckCircle2 className="h-5 w-5" />} hint="Accepted submissions" />
-        <MetricCard label="Rejected" value={counts.rejected || counts.rejectedSubmissions || 0} icon={<ClipboardCheck className="h-5 w-5" />} hint="Needs correction" />
+        <MetricCard label="Projects" value={counts.projects} icon={<FolderKanban className="h-5 w-5" />} hint="Scoped to your workspace" />
+        <MetricCard label="Forms" value={counts.forms} icon={<FileText className="h-5 w-5" />} hint="Dynamic forms" />
+        <MetricCard label="Pending" value={counts.pending} icon={<ClipboardCheck className="h-5 w-5" />} hint="Awaiting review" />
+        <MetricCard label="Approved" value={counts.approved} icon={<CheckCircle2 className="h-5 w-5" />} hint="Accepted submissions" />
+        <MetricCard label="Rejected" value={counts.rejected} icon={<ClipboardCheck className="h-5 w-5" />} hint="Needs correction" />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_.7fr]">

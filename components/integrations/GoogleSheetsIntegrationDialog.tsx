@@ -79,7 +79,10 @@ export default function GoogleSheetsIntegrationDialog({ projectId }: Props) {
   );
 
   useEffect(() => {
-    if (open) void loadSpreadsheets(true);
+    if (!open) return;
+    queueMicrotask(() => {
+      void loadSpreadsheets(true);
+    });
   }, [loadSpreadsheets, open]);
 
   useEffect(() => {
