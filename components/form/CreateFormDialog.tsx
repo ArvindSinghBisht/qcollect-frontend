@@ -16,30 +16,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createForm } from "@/services/form.service";
 import { getErrorMessage } from "@/lib/api-response";
+import {
+  createDefaultSurveySchema,
+  serializeSurveySchema,
+} from "@/types/survey";
 
 type CreateFormDialogProps = {
   projectId: string;
   onSuccess?: () => void;
 };
-
-function createDefaultSurveyJson(
-  name: string,
-  description: string
-): string {
-  return JSON.stringify({
-    title: name,
-    description: description || "",
-    showProgressBar: "top",
-    progressBarType: "pages",
-    pages: [
-      {
-        name: "page1",
-        title: "Section 1",
-        elements: [],
-      },
-    ],
-  });
-}
 
 export default function CreateFormDialog({
   projectId,
@@ -67,7 +52,9 @@ export default function CreateFormDialog({
       const payload = {
         name,
         description,
-        surveyJson: createDefaultSurveyJson(name, description),
+        surveyJson: serializeSurveySchema(
+          createDefaultSurveySchema(name, description)
+        ),
       };
 
       await createForm(projectId, payload);

@@ -239,64 +239,193 @@ export function createDefaultSurveySchema(
   };
 }
 
-export function normalizeSurveyField(field: Partial<SurveyField>, index = 0): SurveyField {
+/** SurveyJS page/element payloads may arrive alongside QCollect `fields`. */
+type SurveyJsChoice = string | { value?: string | number; text?: string; label?: string };
+type LooseSurveyField = Partial<SurveyField> & {
+  name?: string;
+  title?: string;
+  isRequired?: boolean;
+  readOnly?: boolean | string;
+  choices?: SurveyJsChoice[];
+  inputType?: string;
+  description?: string;
+  elements?: LooseSurveyField[];
+  templateElements?: LooseSurveyField[];
+};
+
+type LooseSurveyPage = Partial<SurveyPage> & {
+  name?: string;
+  elements?: LooseSurveyField[];
+};
+
+const SURVEYJS_TYPE_MAP: Record<string, SurveyFieldType> = {
+  text: "Text",
+  comment: "Long text",
+  email: "Email",
+  number: "Number",
+  dropdown: "Dropdown",
+  checkbox: "Checkbox",
+  tagbox: "Checkbox",
+  radiogroup: "Radio group",
+  boolean: "Checkbox",
+  date: "Date",
+  file: "File upload",
+  signaturepad: "Signature",
+  rating: "Rating",
+  nps: "NPS score",
+  multipletext: "Address",
+  matrix: "Matrix",
+  matrixdropdown: "Matrix",
+  matrixdynamic: "Matrix",
+  paneldynamic: "Repeater",
+  html: "Paragraph",
+  expression: "Paragraph",
+  image: "Paragraph",
+  panel: "Section",
+};
+
+function mapSurveyFieldType(
+  type?: string,
+  inputType?: string
+): SurveyFieldType | string {
+  const raw = (type || "Text").trim();
+  if (!raw) return "Text";
+
+  // Already a QCollect display type (e.g. "Long text", "Radio group").
+  if (/[A-Z\s]/.test(raw) && !SURVEYJS_TYPE_MAP[raw.toLowerCase()]) {
+    return raw;
+  }
+
+  const lowered = raw.toLowerCase();
+  if (lowered === "text") {
+    const input = (inputType || "").toLowerCase();
+    if (input === "email") return "Email";
+    if (input === "number") return "Number";
+    if (input === "date" || input === "datetime" || input === "datetime-local") {
+      return "Date";
+    }
+    if (input === "tel" || input === "phone") return "Text";
+    return "Text";
+  }
+
+  return SURVEYJS_TYPE_MAP[lowered] || raw;
+}
+
+function normalizeChoiceOptions(raw?: SurveyJsChoice[] | string[]): string[] {
+  if (!Array.isArray(raw)) return [];
+
+  return raw
+    .map((choice) => {
+      if (typeof choice === "string" || typeof choice === "number") {
+        return String(choice);
+      }
+      if (choice && typeof choice === "object") {
+        const value = choice.text ?? choice.label ?? choice.value;
+        return value == null ? "" : String(value);
+      }
+      return "";
+    })
+    .filter(Boolean);
+}
+
+function pageFieldSource(page: LooseSurveyPage): LooseSurveyField[] {
+  if (Array.isArray(page.fields) && page.fields.length > 0) {
+    return page.fields as LooseSurveyField[];
+  }
+  if (Array.isArray(page.elements)) {
+    return page.elements;
+  }
+  if (Array.isArray(page.fields)) {
+    return page.fields as LooseSurveyField[];
+  }
+  return [];
+}
+
+export function normalizeSurveyField(
+  field: LooseSurveyField,
+  index = 0
+): SurveyField {
+  const mappedType = mapSurveyFieldType(
+    typeof field.type === "string" ? field.type : undefined,
+    field.inputType
+  );
+  const isRepeater =
+    mappedType === "Repeater" ||
+    String(field.type || "").toLowerCase() === "paneldynamic";
+
+  const nestedChildren =
+    field.children ||
+    field.elements ||
+    (isRepeater ? undefined : field.templateElements) ||
+    [];
+
+  const choiceOptions = Array.isArray(field.options)
+    ? field.options
+    : normalizeChoiceOptions(field.choices);
+
+  const repeaterSource = Array.isArray(field.repeaterFields)
+    ? field.repeaterFields
+    : isRepeater && Array.isArray(field.templateElements)
+      ? field.templateElements
+      : [];
+
   return {
-    id: field.id || `field-${Date.now()}-${index}`,
-    type: field.type || "Text",
-    label: field.label || "Untitled field",
+    id: field.id || field.name || `field-${Date.now()}-${index}`,
+    type: mappedType,
+    label: field.label || field.title || field.name || "Untitled field",
     placeholder: field.placeholder || "",
-    help: field.help || field.helpText || "",
-    helpText: field.helpText || field.help || "",
-    required: field.required ?? false,
-    readOnly: field.readOnly ?? false,
+    help: field.help || field.helpText || field.description || "",
+    helpText: field.helpText || field.help || field.description || "",
+    required: field.required ?? field.isRequired ?? false,
+    readOnly: Boolean(field.readOnly),
     hidden: field.hidden ?? false,
     width: field.width || field.fieldWidth || "100%",
     fieldWidth: field.fieldWidth || field.width || "100%",
-    options: Array.isArray(field.options) ? field.options : [],
+    options: choiceOptions,
     validations: Array.isArray(field.validations) ? field.validations : [],
     logic: Array.isArray(field.logic) ? field.logic : [],
     sectionStyle: field.sectionStyle || "card",
-columnCount: field.columnCount || 2,
-columnGap: field.columnGap || 12,
-columnLabels: field.columnLabels || ["Column 1", "Column 2"],
-tabLabels: field.tabLabels || ["Tab 1", "Tab 2"],
-defaultActiveTab: field.defaultActiveTab || "Tab 1",
+    columnCount: field.columnCount || 2,
+    columnGap: field.columnGap || 12,
+    columnLabels: field.columnLabels || ["Column 1", "Column 2"],
+    tabLabels: field.tabLabels || ["Tab 1", "Tab 2"],
+    defaultActiveTab: field.defaultActiveTab || "Tab 1",
 
-children: Array.isArray(field.children)
-  ? field.children.map((child, childIndex) =>
-      normalizeSurveyField(child, childIndex)
-    )
-  : [],
+    children: Array.isArray(nestedChildren)
+      ? nestedChildren.map((child, childIndex) =>
+          normalizeSurveyField(child, childIndex)
+        )
+      : [],
 
-  columnChildren: field.columnChildren
-  ? Object.keys(field.columnChildren).reduce<Record<string, SurveyField[]>>(
-      (result, columnKey) => {
-        result[columnKey] = Array.isArray(field.columnChildren?.[columnKey])
-          ? field.columnChildren[columnKey].map((child, childIndex) =>
-              normalizeSurveyField(child, childIndex)
-            )
-          : [];
+    columnChildren: field.columnChildren
+      ? Object.keys(field.columnChildren).reduce<Record<string, SurveyField[]>>(
+          (result, columnKey) => {
+            result[columnKey] = Array.isArray(field.columnChildren?.[columnKey])
+              ? field.columnChildren[columnKey].map((child, childIndex) =>
+                  normalizeSurveyField(child, childIndex)
+                )
+              : [];
 
-        return result;
-      },
-      {}
-    )
-  : {},
+            return result;
+          },
+          {}
+        )
+      : {},
 
-  tabChildren: field.tabChildren
-  ? Object.keys(field.tabChildren).reduce<Record<string, SurveyField[]>>(
-      (result, tabKey) => {
-        result[tabKey] = Array.isArray(field.tabChildren?.[tabKey])
-          ? field.tabChildren[tabKey].map((child, childIndex) =>
-              normalizeSurveyField(child, childIndex)
-            )
-          : [];
+    tabChildren: field.tabChildren
+      ? Object.keys(field.tabChildren).reduce<Record<string, SurveyField[]>>(
+          (result, tabKey) => {
+            result[tabKey] = Array.isArray(field.tabChildren?.[tabKey])
+              ? field.tabChildren[tabKey].map((child, childIndex) =>
+                  normalizeSurveyField(child, childIndex)
+                )
+              : [];
 
-        return result;
-      },
-      {}
-    )
-  : {},
+            return result;
+          },
+          {}
+        )
+      : {},
 
     minLength: field.minLength,
     maxLength: field.maxLength,
@@ -324,7 +453,9 @@ children: Array.isArray(field.children)
     matrixRows: field.matrixRows || [],
     matrixColumns: field.matrixColumns || [],
 
-    repeaterFields: field.repeaterFields || [],
+    repeaterFields: repeaterSource.map((child, childIndex) =>
+      normalizeSurveyField(child, childIndex)
+    ),
     minRepeats: field.minRepeats,
     maxRepeats: field.maxRepeats,
 
@@ -349,7 +480,9 @@ export function safeParseSurveySchema(
   if (!value) return createDefaultSurveySchema(fallbackTitle);
 
   try {
-    const parsed = JSON.parse(value) as Partial<SurveySchema>;
+    const parsed = JSON.parse(value) as Partial<SurveySchema> & {
+      pages?: LooseSurveyPage[];
+    };
 
     if (!parsed || !Array.isArray(parsed.pages)) {
       return createDefaultSurveySchema(fallbackTitle);
@@ -361,12 +494,12 @@ export function safeParseSurveySchema(
       version: parsed.version || 1,
       logic: Array.isArray(parsed.logic) ? parsed.logic : [],
       pages: parsed.pages.map((page, pageIndex) => ({
-        id: page.id || `page-${pageIndex + 1}`,
-        title: page.title || `Page ${pageIndex + 1}`,
+        id: page.id || page.name || `page-${pageIndex + 1}`,
+        title: page.title || page.name || `Page ${pageIndex + 1}`,
         description: page.description || "",
-        fields: Array.isArray(page.fields)
-          ? page.fields.map((field, fieldIndex) => normalizeSurveyField(field, fieldIndex))
-          : [],
+        fields: pageFieldSource(page).map((field, fieldIndex) =>
+          normalizeSurveyField(field, fieldIndex)
+        ),
       })),
     };
   } catch {
