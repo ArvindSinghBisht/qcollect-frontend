@@ -12,7 +12,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { resolveFormNames } from "@/lib/form-names";
 import { isDraftStatus } from "@/lib/submission-status";
 import { getErrorMessage, unwrapApiData } from "@/lib/api-response";
-import { getMySubmissions } from "@/services/submission.service";
+import { getMyDraftSubmissions, getMySubmissions } from "@/services/submission.service";
 import type { Submission } from "@/types/submission";
 
 export default function MyDraftsPage() {
@@ -26,9 +26,15 @@ export default function MyDraftsPage() {
     async function loadDrafts() {
       try {
         setLoading(true);
-        const response = await getMySubmissions();
-        const all = unwrapApiData<Submission[]>(response, []);
-        const next = all.filter((item) => isDraftStatus(item.status));
+        let next: Submission[] = [];
+        try {
+          const response = await getMyDraftSubmissions();
+          next = unwrapApiData<Submission[]>(response, []);
+        } catch {
+          const response = await getMySubmissions();
+          const all = unwrapApiData<Submission[]>(response, []);
+          next = all.filter((item) => isDraftStatus(item.status));
+        }
         if (cancelled) return;
         setDrafts(next);
         const names = await resolveFormNames(next.map((item) => item.formId));
@@ -77,7 +83,9 @@ export default function MyDraftsPage() {
             <div className="space-y-3">
               {drafts.map((draft) => {
                 const formTitle =
-                  (draft.formId && formNames[draft.formId]) || "Untitled form";
+                  draft.formName ||
+                  (draft.formId && formNames[draft.formId]) ||
+                  "Untitled form";
 
                 return (
                   <div

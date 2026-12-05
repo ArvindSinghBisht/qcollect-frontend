@@ -45,6 +45,11 @@ export const getMySubmissions = async () => {
   return response.data;
 };
 
+export const getMyDraftSubmissions = async () => {
+  const response = await api.get("/submissions/my/drafts");
+  return response.data;
+};
+
 export const getSubmissionPhotos = async (submissionId: string) => {
   const response = await api.get(`/submissions/${submissionId}/photos`);
   return response.data;

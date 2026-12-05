@@ -1,7 +1,9 @@
 export interface Submission {
   id: string;
   formId?: string;
+  formName?: string;
   accessorId?: string;
+  accessorName?: string;
   status?: string;
   latitude?: number;
   longitude?: number;

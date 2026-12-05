@@ -85,6 +85,7 @@ export default function ReviewedSubmissionsPage() {
             <div className="space-y-3">
               {submissions.map((submission) => {
                 const formTitle =
+                  submission.formName ||
                   (submission.formId && formNames[submission.formId]) ||
                   "Untitled form";
 
@@ -101,6 +102,12 @@ export default function ReviewedSubmissionsPage() {
                       <p className="mt-1 break-all text-xs text-slate-500">
                         Submission: {submission.id}
                       </p>
+                      {submission.accessorName || submission.accessorId ? (
+                        <p className="mt-2 text-sm text-slate-500">
+                          Accessor:{" "}
+                          {submission.accessorName || submission.accessorId}
+                        </p>
+                      ) : null}
                       {submission.remarks ? (
                         <p className="mt-2 text-sm text-slate-500">
                           Remarks: {submission.remarks}

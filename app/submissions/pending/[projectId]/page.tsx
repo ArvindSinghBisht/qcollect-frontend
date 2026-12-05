@@ -76,6 +76,7 @@ export default function PendingSubmissionsPage() {
             <div className="space-y-3">
               {submissions.map((submission) => {
                 const formTitle =
+                  submission.formName ||
                   (submission.formId && formNames[submission.formId]) ||
                   "Untitled form";
 
@@ -93,7 +94,8 @@ export default function PendingSubmissionsPage() {
                         Submission: {submission.id}
                       </p>
                       <p className="mt-2 text-sm text-slate-500">
-                        Accessor: {submission.accessorId || "-"}
+                        Accessor:{" "}
+                        {submission.accessorName || submission.accessorId || "-"}
                       </p>
                     </div>
                     <Link href={`/submissions/${submission.id}`}>
