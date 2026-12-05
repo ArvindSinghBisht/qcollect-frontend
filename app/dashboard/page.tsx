@@ -14,7 +14,12 @@ import { useAuthStore } from "@/store/auth.store";
 import { getEffectiveRole, normalizeRole, roleLabel } from "@/lib/flow";
 import { unwrapApiData } from "@/lib/api-response";
 import { normalizeSubmissionStatus } from "@/lib/submission-status";
-import { getCounts, getTrend } from "@/services/dashboard.service";
+import {
+  getCounts,
+  getProjectAdminDashboard,
+  getQualityDashboard,
+  getTrend,
+} from "@/services/dashboard.service";
 import { getForms, getMyForms } from "@/services/form.service";
 import { getProjects } from "@/services/project.service";
 import {
@@ -151,10 +156,12 @@ export default function DashboardPage() {
           nextCounts.approved = countByStatus(mine, "APPROVED");
           nextCounts.rejected = countByStatus(mine, "REJECTED");
         } else if (normalizedRole === "QUALITY_CHECKER") {
-          const [pendingResult, reviewedResult] = await Promise.allSettled([
-            getPendingSubmissions(),
-            getReviewedSubmissions(),
-          ]);
+          const [pendingResult, qualityResult, reviewedResult] =
+            await Promise.allSettled([
+              getPendingSubmissions(),
+              getQualityDashboard(),
+              getReviewedSubmissions(),
+            ]);
           if (cancelled) return;
 
           const pending =
@@ -163,7 +170,18 @@ export default function DashboardPage() {
               : [];
           nextCounts.pending = pending.length;
 
-          if (reviewedResult.status === "fulfilled") {
+          if (qualityResult.status === "fulfilled") {
+            const quality = unwrapApiData<Record<string, number>>(
+              qualityResult.value,
+              {}
+            );
+            nextCounts.pending = Number(
+              quality.pendingReviews ?? nextCounts.pending
+            );
+            nextCounts.approved = Number(quality.approved || 0);
+            nextCounts.rejected = Number(quality.rejected || 0);
+          } else if (reviewedResult.status === "fulfilled") {
+            // Fallback when role dashboard is unavailable but reviewed list works.
             const reviewed = unwrapApiData<Submission[]>(
               reviewedResult.value,
               []
@@ -182,15 +200,31 @@ export default function DashboardPage() {
               // keep baseline forms count
             }
           }
-        } else if (
-          normalizedRole === "PROJECT_ADMIN" &&
-          selectedProjectId
-        ) {
-          const [formsResult, pendingResult] = await Promise.allSettled([
-            getForms(selectedProjectId),
-            getPendingSubmissions(selectedProjectId),
-          ]);
+        } else if (normalizedRole === "PROJECT_ADMIN") {
+          const [adminResult, formsResult, pendingResult] =
+            await Promise.allSettled([
+              getProjectAdminDashboard(),
+              selectedProjectId
+                ? getForms(selectedProjectId)
+                : Promise.reject(new Error("no project")),
+              selectedProjectId
+                ? getPendingSubmissions(selectedProjectId)
+                : Promise.reject(new Error("no project")),
+            ]);
           if (cancelled) return;
+
+          if (adminResult.status === "fulfilled") {
+            const admin = unwrapApiData<Record<string, number>>(
+              adminResult.value,
+              {}
+            );
+            nextCounts.forms = Number(admin.forms || nextCounts.forms);
+            nextCounts.pending = Number(
+              admin.submitted || admin.pending || nextCounts.pending
+            );
+            nextCounts.approved = Number(admin.approved || 0);
+            nextCounts.rejected = Number(admin.rejected || 0);
+          }
 
           if (formsResult.status === "fulfilled") {
             nextCounts.forms = unwrapApiData<Form[]>(formsResult.value, []).length;

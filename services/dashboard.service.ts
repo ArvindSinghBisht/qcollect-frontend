@@ -29,3 +29,8 @@ export const getProjectDashboard = async (projectId: string) => {
   const response = await api.get(`/dashboard/projects/${projectId}`);
   return response.data;
 };
+
+export const getProjectAdminDashboard = async () => {
+  const response = await api.get("/dashboard/project-admin");
+  return response.data;
+};
