@@ -22,16 +22,21 @@ export default function ProjectMembersPage() {
   const projectId = params.projectId as string;
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => { loadMembers(); }, [projectId]);
 
   async function loadMembers() {
     try {
       setLoading(true);
+      setLoadError(null);
       const response = await getMembers(projectId);
       setMembers(unwrapApiData<ProjectMember[]>(response, []));
     } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to load members"));
+      const message = getErrorMessage(error, "Failed to load members");
+      setMembers([]);
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -66,7 +71,12 @@ export default function ProjectMembersPage() {
       <Card className="rounded-xl">
         <CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5 text-teal-600" />Members</CardTitle></CardHeader>
         <CardContent>
-          {loading ? <SkeletonLines count={5} /> : members.length ? (
+          {loading ? <SkeletonLines count={5} /> : loadError ? (
+            <EmptyState
+              title="Could not load members"
+              description={loadError}
+            />
+          ) : members.length ? (
             <div className="overflow-hidden rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-900">

@@ -125,7 +125,10 @@ export default function DashboardPage() {
           projects: nextProjects.length || Number(baseCounts.projects || 0),
           forms: Number(baseCounts.forms || 0),
           pending: Number(
-            baseCounts.pending || baseCounts.pendingSubmissions || 0
+            baseCounts.pending ||
+              baseCounts.pendingSubmissions ||
+              baseCounts.submitted ||
+              0
           ),
           approved: Number(
             baseCounts.approved || baseCounts.approvedSubmissions || 0
