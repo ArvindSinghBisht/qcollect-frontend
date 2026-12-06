@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 import { getSubmissionPhotos } from "@/services/submission.service";
 
@@ -87,9 +88,12 @@ export default function SubmissionPhotoGallery({
                         className="border rounded-lg overflow-hidden"
                     >
 
-                        <img
+                        <Image
                             src={photo.fileUrl}
                             alt={photo.fileName}
+                            width={640}
+                            height={192}
+                            unoptimized
                             className="w-full h-48 object-cover"
                         />
 
