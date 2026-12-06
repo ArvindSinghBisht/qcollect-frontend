@@ -19,6 +19,7 @@ import {
 } from "@/services/submission.service";
 import { getErrorMessage, unwrapApiData } from "@/lib/api-response";
 import { getEffectiveRole, normalizeRole, roleLabel } from "@/lib/flow";
+import { canUseAccessorSubmissionControls } from "@/lib/submission-display";
 import { validateSurveyAnswers } from "@/lib/survey/validationEngine";
 import { useAuthStore } from "@/store/auth.store";
 import { safeParseSurveySchema } from "@/types/survey";
@@ -253,11 +254,11 @@ export default function FillFormPage() {
     );
   }
 
-  const backHref = normalizedRole === "ACCESSOR" ? "/my/forms" : "/forms";
-  const eyebrow =
-    normalizedRole === "ACCESSOR"
-      ? "Accessor Flow"
-      : `${roleLabel(role)} Flow`;
+  const canSubmitAsAccessor = canUseAccessorSubmissionControls(role);
+  const backHref = canSubmitAsAccessor ? "/my/forms" : "/forms";
+  const eyebrow = canSubmitAsAccessor
+    ? "Accessor Flow"
+    : `${roleLabel(role)} Flow`;
 
   return (
     <div className="space-y-8">
@@ -271,7 +272,11 @@ export default function FillFormPage() {
       <PageHeader
         eyebrow={eyebrow}
         title={survey?.formName || schema.title}
-        description="Fill the published form and submit it for Quality Checker review."
+        description={
+          canSubmitAsAccessor
+            ? "Fill the published form and submit it for Quality Checker review."
+            : "Preview the published form. Only Accessors can save drafts or submit responses."
+        }
       />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_.32fr]">
@@ -286,7 +291,9 @@ export default function FillFormPage() {
 
         <Card className="h-fit rounded-xl">
           <CardHeader>
-            <CardTitle>Submission Control</CardTitle>
+            <CardTitle>
+              {canSubmitAsAccessor ? "Submission Control" : "Preview"}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-900">
@@ -311,28 +318,37 @@ export default function FillFormPage() {
               </div>
             ) : null}
 
-            {submissionId ? (
+            {canSubmitAsAccessor && submissionId ? (
               <div className="break-all rounded-lg bg-slate-50 p-3 text-xs dark:bg-slate-900">
                 Draft ID: {submissionId}
               </div>
             ) : null}
 
-            <Button
-              variant="outline"
-              className="w-full rounded-lg font-semibold"
-              disabled={saving}
-              onClick={handleSaveDraft}
-            >
-              Save Draft
-            </Button>
+            {canSubmitAsAccessor ? (
+              <>
+                <Button
+                  variant="outline"
+                  className="w-full rounded-lg font-semibold"
+                  disabled={saving}
+                  onClick={handleSaveDraft}
+                >
+                  Save Draft
+                </Button>
 
-            <Button
-              className="w-full rounded-lg font-semibold"
-              disabled={saving}
-              onClick={handleSubmit}
-            >
-              Submit for QC
-            </Button>
+                <Button
+                  className="w-full rounded-lg font-semibold"
+                  disabled={saving}
+                  onClick={handleSubmit}
+                >
+                  Submit for QC
+                </Button>
+              </>
+            ) : (
+              <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                Active role is {roleLabel(role) || normalizedRole || "not Accessor"}.
+                Switch to Accessor to save a draft or submit this form.
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
