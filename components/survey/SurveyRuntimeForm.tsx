@@ -1,6 +1,7 @@
 "use client";
 
-import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useState } from "react";
+import Image from "next/image";
 import { SurveyAnswerPayload, SurveyField, SurveySchema } from "@/types/survey";
 import { getRuntimeFieldState } from "@/lib/survey/logicEngine";
 import { validateSurveyAnswers } from "@/lib/survey/validationEngine";
@@ -207,15 +208,6 @@ function RuntimeField({
   const [position, setPosition] = useState<GeolocationPosition | null>(null);
   const [geoError, setGeoError] = useState("");
   const [photo, setPhoto] = useState("");
-  const watch = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (watch.current !== null) {
-        navigator.geolocation.clearWatch(watch.current);
-      }
-    };
-  }, []);
 
   function captureLocation() {
     if (!navigator.geolocation) {
@@ -504,7 +496,7 @@ function RuntimeField({
       ) : field.type === "Geotagged photo" ? (
         <div className="photo-capture">
           {photo ? (
-            <img src={photo} alt="Captured preview" />
+            <Image src={photo} alt="Captured preview" width={640} height={360} unoptimized />
           ) : (
             <div className="photo-placeholder">
               <b>◎</b>

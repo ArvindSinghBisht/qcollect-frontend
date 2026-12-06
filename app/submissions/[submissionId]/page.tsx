@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Image as ImageIcon, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -155,7 +156,18 @@ export default function SubmissionReviewPage() {
                     const url = resolveMediaUrl(photo.fileUrl || photo.photoUrl || photo.url || photo.filePath || "");
                     return (
                       <button key={photo.id} onClick={() => setSelectedPhoto(photo)} className="overflow-hidden rounded-xl border bg-slate-100 text-left dark:bg-slate-900">
-                        {url ? <img src={url} alt="Submission photo" className="h-40 w-full object-cover" /> : <div className="flex h-40 items-center justify-center text-slate-400">No preview</div>}
+                        {url ? (
+                          <Image
+                            src={url}
+                            alt="Submission photo"
+                            width={640}
+                            height={160}
+                            unoptimized
+                            className="h-40 w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-40 items-center justify-center text-slate-400">No preview</div>
+                        )}
                         <div className="p-3 text-xs text-slate-500">Lat: {photo.latitude || "-"} / Lng: {photo.longitude || "-"}</div>
                       </button>
                     );
@@ -235,7 +247,14 @@ export default function SubmissionReviewPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setSelectedPhoto(null)}>
           <div className="max-h-[90vh] max-w-5xl overflow-hidden rounded-xl bg-white p-3 dark:bg-slate-950" onClick={(event) => event.stopPropagation()}>
             {resolveMediaUrl(selectedPhoto.fileUrl || selectedPhoto.photoUrl || selectedPhoto.url || selectedPhoto.filePath || "") ? (
-              <img src={resolveMediaUrl(selectedPhoto.fileUrl || selectedPhoto.photoUrl || selectedPhoto.url || selectedPhoto.filePath || "")} alt="Preview" className="max-h-[80vh] w-full object-contain" />
+              <Image
+                src={resolveMediaUrl(selectedPhoto.fileUrl || selectedPhoto.photoUrl || selectedPhoto.url || selectedPhoto.filePath || "")}
+                alt="Preview"
+                width={1280}
+                height={720}
+                unoptimized
+                className="max-h-[80vh] w-full object-contain"
+              />
             ) : (
               <div className="p-20 text-center">No preview</div>
             )}

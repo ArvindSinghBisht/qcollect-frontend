@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
+import Image from "next/image";
 import type { SurveyField, SurveySchema } from "@/types/survey";
 import { allSurveyFields } from "@/types/survey";
 import { getRuntimeFieldState } from "@/lib/survey/logicEngine";
@@ -482,7 +483,9 @@ function RuntimeField({
           </label>
           {preview ? (
             <div className="capture-preview">
-              {field.type === "Geotagged photo" ? <img src={preview} alt="Upload preview" /> : null}
+              {field.type === "Geotagged photo" ? (
+                <Image src={preview} alt="Upload preview" width={640} height={360} unoptimized />
+              ) : null}
               <span>{stringValue}</span>
             </div>
           ) : null}

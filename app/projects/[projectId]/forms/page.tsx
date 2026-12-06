@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -21,9 +21,7 @@ export default function ProjectFormsPage() {
   const [forms, setForms] = useState<Form[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadForms(); }, [projectId]);
-
-  async function loadForms() {
+  const loadForms = useCallback(async () => {
     try {
       setLoading(true);
       const response = await getForms(projectId);
@@ -33,7 +31,13 @@ export default function ProjectFormsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [projectId]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadForms();
+    });
+  }, [loadForms]);
 
   return (
     <div className="space-y-8">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ClipboardCheck, RefreshCw, UserCheck, UserMinus } from "lucide-react";
 import { toast } from "sonner";
@@ -69,13 +69,7 @@ export default function AssignFormDialog({ projectId, form }: Props) {
     [members]
   );
 
-  useEffect(() => {
-    if (open) {
-      void loadAssignmentData();
-    }
-  }, [open, form.id, projectId]);
-
-  async function loadAssignmentData() {
+  const loadAssignmentData = useCallback(async () => {
     try {
       setLoading(true);
       const [memberResponse, assignmentResponse] = await Promise.all([
@@ -90,7 +84,14 @@ export default function AssignFormDialog({ projectId, form }: Props) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [form.id, projectId]);
+
+  useEffect(() => {
+    if (!open) return;
+    queueMicrotask(() => {
+      void loadAssignmentData();
+    });
+  }, [open, loadAssignmentData]);
 
   async function handleAssign() {
     if (!accessorId || !qualityCheckerId) {

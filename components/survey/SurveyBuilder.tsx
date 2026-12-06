@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, MouseEvent, TouchEvent } from "react";
 import ComponentPalette from "@/components/survey/ComponentPalette";
@@ -622,7 +623,11 @@ const [device, setDevice] = useState("Desktop");
     function keyHandler(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
-        event.shiftKey ? redo() : undo();
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
       }
       const target = event.target;
       if ((event.key === "Delete" || event.key === "Backspace") && !(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement)) {
@@ -2540,7 +2545,7 @@ const [isSigning, setIsSigning] = useState(false);
 
           <div className="photo-capture">
             {photo ? (
-              <img src={photo} alt="Captured preview" />
+              <Image src={photo} alt="Captured preview" width={640} height={360} unoptimized />
             ) : (
               <div className="photo-placeholder">
                 <b>◎</b>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ClipboardCheck, FileText, FolderKanban, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -25,11 +25,7 @@ export default function ProjectDetailsPage() {
   const [loading, setLoading] = useState(true);
   const setSelectedProject = useAuthStore((state) => state.setSelectedProject);
 
-  useEffect(() => {
-    loadProject();
-  }, [projectId]);
-
-  async function loadProject() {
+  const loadProject = useCallback(async () => {
     try {
       setLoading(true);
       const response = await getProject(projectId);
@@ -53,7 +49,13 @@ export default function ProjectDetailsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [projectId, setSelectedProject]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadProject();
+    });
+  }, [loadProject]);
 
   if (loading) return <LoadingState label="Loading project..." />;
 

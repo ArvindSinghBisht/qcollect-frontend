@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -24,9 +24,7 @@ export default function ProjectMembersPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => { loadMembers(); }, [projectId]);
-
-  async function loadMembers() {
+  const loadMembers = useCallback(async () => {
     try {
       setLoading(true);
       setLoadError(null);
@@ -40,7 +38,13 @@ export default function ProjectMembersPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [projectId]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadMembers();
+    });
+  }, [loadMembers]);
 
   async function handleRemove(memberId: string) {
     if (!confirm("Remove this member?")) return;
