@@ -24,6 +24,9 @@ export function useAuth() {
   const setSelectedProject = useAuthStore(
     (state) => state.setSelectedProject
   );
+  const setSelectedProjectRole = useAuthStore(
+    (state) => state.setSelectedProjectRole
+  );
   const clearSelectedProject = useAuthStore(
     (state) => state.clearSelectedProject
   );
@@ -136,6 +139,8 @@ export function useAuth() {
     // still show every Acc/QC/PA role after one is chosen for this session.
     const fullProjects =
       user.projects && user.projects.length > 0 ? user.projects : memberships;
+    const sessionRoles = distinctMultiRoles(memberships);
+    const sessionRole = sessionRoles.length === 1 ? sessionRoles[0] : null;
 
     if (memberships.length === 1) {
       const project = memberships[0];
@@ -153,7 +158,13 @@ export function useAuth() {
     }
 
     setUser({ ...user, projects: fullProjects });
+    // Clear the picked project, but keep the chosen Acc/QC/PA role so
+    // /select-project can filter memberships and not bounce back to /select-role
+    // when fullProjects still contains multiple roles (multi-role accounts).
     clearSelectedProject();
+    if (sessionRole) {
+      setSelectedProjectRole(sessionRole);
+    }
     router.replace(
       memberships.length ? "/select-project" : dashboardPathForRole("USER")
     );
