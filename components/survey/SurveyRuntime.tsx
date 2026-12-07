@@ -179,7 +179,11 @@ function RuntimeField({
   const [capturing, setCapturing] = useState(false);
 
   const stringValue =
-    value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+    value == null
+      ? ""
+      : typeof value === "string"
+        ? value
+        : formatMediaCaption(value);
 
   function captureLocation() {
     if (!navigator.geolocation) {
@@ -547,4 +551,34 @@ function isLayoutField(field: SurveyField) {
 function valuePresent(value: unknown) {
   if (Array.isArray(value)) return value.length > 0;
   return value !== undefined && value !== null && value !== "";
+}
+
+function formatMediaCaption(value: unknown) {
+  if (value == null) return "";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return JSON.stringify(value);
+  }
+
+  const media = value as Record<string, unknown>;
+  if (
+    media.fileName != null ||
+    media.photoId != null ||
+    media.url != null ||
+    media.previewUrl != null ||
+    media.latitude != null
+  ) {
+    const fileName = media.fileName != null ? String(media.fileName) : "";
+    const lat = media.latitude;
+    const lng = media.longitude;
+    const geotag =
+      lat != null && lng != null && lat !== "" && lng !== ""
+        ? `Geotag ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`
+        : "";
+    return [fileName, geotag].filter(Boolean).join(" · ") || "Attached media";
+  }
+
+  return JSON.stringify(value);
 }
