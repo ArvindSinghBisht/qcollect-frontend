@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { FolderKanban, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,9 @@ import { EmptyState } from "@/components/common/State";
 import { RoleBadge } from "@/components/common/RoleBadge";
 import {
   distinctMultiRoles,
+  isMultiRoleProjectRole,
   projectWorkspacePath,
+  projectsForSessionRole,
   roleLabel,
 } from "@/lib/flow";
 import { useAuthStore } from "@/store/auth.store";
@@ -20,20 +22,38 @@ export default function SelectProjectPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const selectedProjectId = useAuthStore((state) => state.selectedProjectId);
+  const selectedProjectRole = useAuthStore(
+    (state) => state.selectedProjectRole
+  );
   const setSelectedProject = useAuthStore((state) => state.setSelectedProject);
-  const projects = user?.projects || [];
-  const roles = distinctMultiRoles(projects);
-  const sessionRole = roles.length === 1 ? roles[0] : null;
+  const allProjects = user?.projects || [];
+  const chosenRole = isMultiRoleProjectRole(selectedProjectRole)
+    ? selectedProjectRole
+    : null;
 
   /*
-   * Role must be chosen first when Acc / QC / PA are mixed. Landing here with
-   * multiple distinct roles (sidebar shortcut, stale link) goes back to /select-role.
+   * user.projects keeps the full Acc/QC/PA membership list so Switch Role works.
+   * Once a session role is chosen, only show that role's projects here.
+   */
+  const projects = useMemo(
+    () => projectsForSessionRole(allProjects, chosenRole),
+    [allProjects, chosenRole]
+  );
+
+  const rolesOnPage = distinctMultiRoles(projects);
+  const rolesOnAccount = distinctMultiRoles(allProjects);
+  const sessionRole = chosenRole || (rolesOnPage.length === 1 ? rolesOnPage[0] : null);
+
+  /*
+   * Role must be chosen first when Acc / QC / PA are mixed and no session role
+   * is set yet (sidebar shortcut / stale link). If selectedProjectRole is set,
+   * stay here even when user.projects still lists every role.
    */
   useEffect(() => {
-    if (roles.length > 1) {
+    if (!chosenRole && rolesOnAccount.length > 1) {
       router.replace("/select-role");
     }
-  }, [roles.length, router]);
+  }, [chosenRole, rolesOnAccount.length, router]);
 
   function openProject(project: ProjectMembership) {
     setSelectedProject({
@@ -46,7 +66,7 @@ export default function SelectProjectPage() {
     router.refresh();
   }
 
-  if (roles.length > 1) {
+  if (!chosenRole && rolesOnAccount.length > 1) {
     return null;
   }
 

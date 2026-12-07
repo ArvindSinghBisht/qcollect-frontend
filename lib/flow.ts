@@ -85,6 +85,24 @@ export function distinctMultiRoles(
   return MULTI_ROLE_PROJECT_ROLES.filter((role) => found.has(role));
 }
 
+/**
+ * Memberships for the current Acc/QC/PA session role. When no session role is
+ * set, returns the full list (caller decides whether to bounce to /select-role).
+ */
+export function projectsForSessionRole<T extends { role?: string | null }>(
+  projects: T[] | null | undefined,
+  sessionRole?: string | null
+): T[] {
+  const list = projects || [];
+  if (!isMultiRoleProjectRole(sessionRole)) {
+    return list;
+  }
+
+  return list.filter(
+    (project) => normalizeRole(project.role) === normalizeRole(sessionRole)
+  );
+}
+
 export function getEffectiveRole(
   systemRole?: string | null,
   selectedProjectRole?: string | null
