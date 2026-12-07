@@ -476,7 +476,13 @@ function RuntimeField({
       {field.type === "Geotagged photo" || field.type === "File upload" ? (
         <div className="capture-box">
           <label className="capture-file">
-            {field.type === "Geotagged photo" ? "Open camera" : "Select file"}
+            {field.type === "Geotagged photo"
+              ? valuePresent(value)
+                ? "Replace photo"
+                : "Open camera"
+              : valuePresent(value)
+                ? "Replace file"
+                : "Select file"}
             <input
               disabled={readOnly}
               type="file"
@@ -485,12 +491,17 @@ function RuntimeField({
               onChange={handlePhoto}
             />
           </label>
-          {preview ? (
+          {preview || stringValue ? (
             <div className="capture-preview">
-              {field.type === "Geotagged photo" ? (
+              {preview && field.type === "Geotagged photo" ? (
                 <Image src={preview} alt="Upload preview" width={640} height={360} unoptimized />
               ) : null}
-              <span>{stringValue}</span>
+              <span>{stringValue || "Attached media"}</span>
+              {!preview && stringValue ? (
+                <small className="capture-restored-note">
+                  Restored from draft — choose a file again only if you need a new preview.
+                </small>
+              ) : null}
             </div>
           ) : null}
         </div>

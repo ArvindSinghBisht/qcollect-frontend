@@ -132,10 +132,15 @@ export function useAuth() {
     user: AuthUser,
     memberships: ProjectMembership[]
   ) {
+    // Keep the full login membership list on the user so /select-role can
+    // still show every Acc/QC/PA role after one is chosen for this session.
+    const fullProjects =
+      user.projects && user.projects.length > 0 ? user.projects : memberships;
+
     if (memberships.length === 1) {
       const project = memberships[0];
 
-      setUser({ ...user, projects: memberships });
+      setUser({ ...user, projects: fullProjects });
       setSelectedProject({
         projectId: project.projectId,
         projectName: project.projectName || project.name || null,
@@ -147,7 +152,7 @@ export function useAuth() {
       return;
     }
 
-    setUser({ ...user, projects: memberships });
+    setUser({ ...user, projects: fullProjects });
     clearSelectedProject();
     router.replace(
       memberships.length ? "/select-project" : dashboardPathForRole("USER")
@@ -157,7 +162,8 @@ export function useAuth() {
 
   /**
    * Continue after the post-auth role chooser. Filters memberships to the
-   * chosen Acc / QC / PA role, then opens the workspace or project picker.
+   * chosen Acc / QC / PA role for navigation only — the full project list
+   * stays on the user so roles can be switched without logging out.
    */
   function continueWithProjectRole(role: string) {
     if (!isMultiRoleProjectRole(role)) {
@@ -172,7 +178,8 @@ export function useAuth() {
       return;
     }
 
-    const memberships = (user.projects || []).filter(
+    const allMemberships = user.projects || [];
+    const memberships = allMemberships.filter(
       (project) => normalizeRole(project.role) === role
     );
 
@@ -180,7 +187,7 @@ export function useAuth() {
       throw new Error("This account does not have that project role.");
     }
 
-    openProjectMemberships(user, memberships);
+    openProjectMemberships({ ...user, projects: allMemberships }, memberships);
   }
 
   return {
