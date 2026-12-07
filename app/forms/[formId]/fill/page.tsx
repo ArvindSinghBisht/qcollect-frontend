@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,7 @@ async function loadPublishedSurveyPayload(
 
 export default function FillFormPage() {
   const params = useParams();
+  const router = useRouter();
   const formId = params.formId as string;
   const systemRole = useAuthStore(
     (state) => state.systemRole || state.user?.systemRole || state.user?.role
@@ -243,6 +244,7 @@ export default function FillFormPage() {
       setPhotos([]);
       setSubmissionId("");
       uploadedPhotoKeys.current.clear();
+      router.push("/my/submissions");
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to submit form"));
     } finally {

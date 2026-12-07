@@ -2391,3 +2391,6 @@
     font-size: 16px !important;
     font-weight: 950 !important;
   }
+.capture-restored-note{display:block;margin-top:6px;font-size:12px;color:#6b6573;font-weight:500}
+.capture-preview{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.capture-box{max-width:100%;overflow-x:hidden}

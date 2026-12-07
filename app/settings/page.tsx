@@ -79,8 +79,16 @@ export default function SettingsPage() {
         <Card className="rounded-xl">
           <CardHeader><CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-teal-600" />Tenant Information</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <Info label="Tenant ID" value={user?.tenantId || "Not returned by login yet"} />
-            <Info label="User ID" value={user?.userId || "Not returned by login yet"} />
+            <Info
+              label="Tenant ID"
+              value={
+                user?.tenantId ||
+                (String(systemRole || "").toUpperCase() === "SUPER_ADMIN"
+                  ? "Not applicable for Super Admin"
+                  : "Not available on this account")
+              }
+            />
+            <Info label="User ID" value={user?.userId || "Not available on this account"} />
             <Info label="System Role" value={(systemRole || "USER").toString()} />
             <Info label="Selected Project" value={selectedProjectName || selectedProjectId || "No project selected"} />
             <Info label="Workspace Role" value={(role || "USER").toString()} />

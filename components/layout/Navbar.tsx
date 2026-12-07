@@ -17,16 +17,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { removeToken } from "@/utils/cookies";
 import { useAuthStore } from "@/store/auth.store";
-import { getEffectiveRole, menusForRole, roleLabel } from "@/lib/flow";
+import {
+  distinctMultiRoles,
+  getEffectiveRole,
+  menusForRole,
+  roleLabel,
+} from "@/lib/flow";
 
-function getPageTitle(pathname: string) {
+function getPageTitle(pathname: string, role?: string | null) {
   if (pathname.startsWith("/select-role")) return "Choose your role";
   if (pathname.startsWith("/select-project")) return "Choose a project";
   if (pathname.startsWith("/tenants")) return "Tenants";
   if (pathname.startsWith("/dashboard")) return "Dashboard";
   if (pathname.startsWith("/projects")) return "Projects";
   if (pathname.startsWith("/forms")) return "Forms";
-  if (pathname.startsWith("/submissions")) return "Reviews";
+  if (pathname.startsWith("/submissions")) {
+    const normalized = (role || "").toString().trim().toUpperCase();
+    if (normalized === "ACCESSOR") return "Submissions";
+    if (normalized === "PROJECT_ADMIN") return "Submissions";
+    return "Reviews";
+  }
   if (pathname.startsWith("/my")) return "My Workspace";
   if (pathname.startsWith("/notifications")) return "Notifications";
   if (pathname.startsWith("/settings")) return "Settings";
@@ -48,6 +58,7 @@ export default function Navbar() {
   const canSwitchProject =
     (user?.projects?.length || 0) > 1 &&
     Boolean(selectedProjectId || selectedProjectRole);
+  const canSwitchRole = distinctMultiRoles(user?.projects || []).length > 1;
 
   const initials = `${user?.firstName?.[0] || "U"}${user?.lastName?.[0] || ""}`.toUpperCase();
 
@@ -70,7 +81,7 @@ export default function Navbar() {
           </Button>
           <div>
             <h2 className="text-lg font-semibold text-slate-950 dark:text-white md:text-xl">
-              {getPageTitle(pathname)}
+              {getPageTitle(pathname, role)}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {selectedProjectName
@@ -81,6 +92,14 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 md:gap-3">
+          {canSwitchRole ? (
+            <Link href="/select-role">
+              <Button variant="outline" className="hidden rounded-lg font-semibold md:inline-flex">
+                <Repeat2 className="h-4 w-4" />
+                Switch Role
+              </Button>
+            </Link>
+          ) : null}
           {canSwitchProject ? (
             <Link href="/select-project">
               <Button variant="outline" className="hidden rounded-lg font-semibold md:inline-flex">
@@ -128,6 +147,9 @@ export default function Navbar() {
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
+              {canSwitchRole ? (
+                <Link href="/select-role"><DropdownMenuItem><Repeat2 className="h-4 w-4" /> Switch Role</DropdownMenuItem></Link>
+              ) : null}
               {canSwitchProject ? (
                 <Link href="/select-project"><DropdownMenuItem><Repeat2 className="h-4 w-4" /> Switch Project</DropdownMenuItem></Link>
               ) : null}

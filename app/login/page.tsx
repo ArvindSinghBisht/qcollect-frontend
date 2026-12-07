@@ -90,7 +90,12 @@ export default function LoginPage() {
           <p className="access-kicker">YOUR WORKSPACE</p>
           <h2>Welcome back.</h2>
           <p className="access-description">Sign in to continue your work.</p>
-          <form onSubmit={handleSubmit(onSubmit)} className="login-form">
+          <form
+            method="post"
+            action="#"
+            onSubmit={handleSubmit(onSubmit)}
+            className="login-form"
+          >
             <div>
               <label htmlFor="login-email">Email address</label>
               <Input
