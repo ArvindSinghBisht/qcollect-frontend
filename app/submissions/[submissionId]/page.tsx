@@ -100,12 +100,19 @@ export default function SubmissionReviewPage() {
   async function handleReview(status: "APPROVED" | "REJECTED") {
     if (alreadyReviewed) return;
 
+    if (status === "REJECTED" && !remarks.trim()) {
+      toast.error("Remarks are required when rejecting a submission.");
+      return;
+    }
+
     try {
       setReviewing(true);
-      await reviewSubmission(submissionId, { status, remarks });
+      await reviewSubmission(submissionId, { status, remarks: remarks.trim() });
       toast.success(`Submission ${status.toLowerCase()}`);
       const response = await getSubmission(submissionId);
-      setSubmission(unwrapApiData<Submission | null>(response, null));
+      const next = unwrapApiData<Submission | null>(response, null);
+      setSubmission(next);
+      if (next?.remarks) setRemarks(next.remarks);
     } catch (error) {
       toast.error(getErrorMessage(error, "Review failed"));
     } finally {
@@ -226,11 +233,16 @@ export default function SubmissionReviewPage() {
                 <Button
                   variant="destructive"
                   className="w-full rounded-lg font-semibold"
-                  disabled={reviewing || alreadyReviewed}
+                  disabled={reviewing || alreadyReviewed || !remarks.trim()}
                   onClick={() => handleReview("REJECTED")}
                 >
                   <XCircle className="h-4 w-4" />Reject Submission
                 </Button>
+                {!alreadyReviewed ? (
+                  <p className="text-xs text-slate-500">
+                    Rejection requires remarks. Approve may include optional remarks.
+                  </p>
+                ) : null}
               </>
             ) : (
               <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-950">

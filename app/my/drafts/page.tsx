@@ -108,7 +108,7 @@ export default function MyDraftsPage() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {draft.formId ? (
-                        <Link href={`/forms/${draft.formId}/fill`}>
+                        <Link href={`/forms/${draft.formId}/fill?submissionId=${draft.id}`}>
                           <Button className="rounded-lg font-semibold">
                             Continue
                           </Button>

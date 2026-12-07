@@ -13,6 +13,7 @@ import SurveyRuntime, { type RuntimePhoto } from "@/components/survey/SurveyRunt
 import { getMobileSurvey, getPublishedForm } from "@/services/form.service";
 import {
   createSubmission,
+  getSubmissionSurvey,
   saveAnswers,
   submitSubmission,
   uploadPhoto,
@@ -24,6 +25,7 @@ import { validateSurveyAnswers } from "@/lib/survey/validationEngine";
 import { useAuthStore } from "@/store/auth.store";
 import { safeParseSurveySchema } from "@/types/survey";
 import type { PublishedSurveyResponse } from "@/types/form";
+import type { SubmissionSurveyResponse } from "@/types/submission";
 import type { SurveySchema } from "@/types/survey";
 
 /**
@@ -89,6 +91,30 @@ export default function FillFormPage() {
         setSchema(
           safeParseSurveySchema(data?.surveyJson, data?.formName || "Assigned form")
         );
+
+        const draftSubmissionId =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("submissionId") || ""
+            : "";
+
+        if (draftSubmissionId) {
+          setSubmissionId(draftSubmissionId);
+          try {
+            const draftResponse = await getSubmissionSurvey(draftSubmissionId);
+            if (cancelled) return;
+            const draft = unwrapApiData<SubmissionSurveyResponse | null>(
+              draftResponse,
+              null
+            );
+            setAnswers(parseAnswers(draft?.answersJson));
+          } catch (draftError) {
+            if (!cancelled) {
+              toast.error(
+                getErrorMessage(draftError, "Failed to restore draft answers")
+              );
+            }
+          }
+        }
       } catch (error) {
         if (cancelled) return;
         toast.error(
@@ -354,4 +380,32 @@ export default function FillFormPage() {
       </div>
     </div>
   );
+}
+
+function parseAnswers(raw?: string): Record<string, unknown> {
+  if (!raw) return {};
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed) &&
+      "answers" in parsed
+    ) {
+      const nested = (parsed as { answers?: unknown }).answers;
+      if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+        return nested as Record<string, unknown>;
+      }
+    }
+
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+
+    return {};
+  } catch {
+    return {};
+  }
 }
